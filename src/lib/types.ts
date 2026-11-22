@@ -11,6 +11,7 @@ export type Rental = {
   owner_signed_at: string | null; owner_sign_name: string | null; owner_sign_hash: string | null;
   tenant_signed_at: string | null; tenant_sign_name: string | null; tenant_sign_hash: string | null;
   ended_at: string | null; created_at: string;
+  bedrooms?: number | null; bathrooms?: number | null;
 };
 
 export type Media = {

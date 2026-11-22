@@ -1,7 +1,7 @@
 import { bad, handler, num, str } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { addRoom, assertRoomsEditable, copyRooms, roomsOf } from "@/lib/inspections";
+import { addRoom, assertRoomsEditable, copyRooms, EXTRA_ROOMS, roomsOf, setupRooms } from "@/lib/inspections";
 import { rentalForUser } from "@/lib/rentals";
 
 /** Change the property's room list and checklists. Either side can, until the move-in inspection is submitted. */
@@ -10,9 +10,17 @@ export const POST = handler(async (req, user, p) => {
   assertRoomsEditable(rental);
   const b = await req.json();
   const action = str(b.action);
-  const rooms = await roomsOf(rental.id);
+  const rooms = action === "setup" ? [] : await roomsOf(rental.id);
   const room = rooms.find((x) => x.id === num(b.room_id));
 
+  if (action === "setup") {
+    const beds = Math.trunc(Number(b.bedrooms)), baths = Math.trunc(Number(b.bathrooms));
+    if (!(beds >= 0 && beds <= 10) || !(baths >= 1 && baths <= 8)) bad("Pick how many bedrooms and bathrooms");
+    const extras = EXTRA_ROOMS.filter((x) => b[`x_${x}`] === true || (Array.isArray(b.extras) && b.extras.includes(x)));
+    const names = await setupRooms(rental, beds, baths, extras);
+    await audit(rental.id, user.id, "rooms.edited", { change: "setup", bedrooms: beds, bathrooms: baths, rooms: names.length });
+    return { rooms: names };
+  }
   if (action === "add_room") {
     const name = str(b.name, 60);
     if (!name) bad("Type a room name");

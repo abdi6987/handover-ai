@@ -5,8 +5,8 @@ import { mediaFor, moveInLocked } from "@/lib/rentals";
 import { appUrl } from "@/lib/notify";
 import { Form, UploadBox } from "@/components/client";
 import { Badge, fmt, WhatsAppLink } from "@/components/ui";
-import { InspectionRooms, ReportCard, RoomEditor, roomOptions } from "@/components/inspection";
-import { roomsOf } from "@/lib/inspections";
+import { ApartmentSetup, InspectionRooms, ReportCard, RoomEditor, roomOptions } from "@/components/inspection";
+import { hasRooms, roomsOf } from "@/lib/inspections";
 
 export default async function MoveIn({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
@@ -14,7 +14,9 @@ export default async function MoveIn({ params }: { params: Promise<{ id: string 
   const { user, rental: r, role, names } = await loadRental(id);
   const media = await mediaFor(r.id, "move_in");
   const locked = moveInLocked(r);
-  const rooms = await roomsOf(r.id);
+  // Until someone describes the apartment, move-in starts with that step (older, already-locked rentals get defaults).
+  const needsSetup = !locked && !(await hasRooms(r.id));
+  const rooms = needsSetup ? [] : await roomsOf(r.id);
   const both = r.owner_id && r.tenant_id;
   const link = appUrl(`/rentals/${r.id}/move-in`);
   return (
@@ -40,6 +42,7 @@ export default async function MoveIn({ params }: { params: Promise<{ id: string 
 
       {r.movein_status === "approved" && <ReportCard r={r} stage="move_in" />}
 
+      {needsSetup ? <ApartmentSetup r={r} /> : (<>
       {!locked && (
         <div className="card space-y-3">
           <h2 className="h2">{t("Add photos and videos")}</h2>
@@ -49,9 +52,10 @@ export default async function MoveIn({ params }: { params: Promise<{ id: string 
 
       <RoomEditor r={r} rooms={rooms} userId={user.id} />
       <InspectionRooms r={r} stage="move_in" rooms={rooms} media={media} names={names} open={!locked} canDelete={(m) => !locked && m.uploaded_by === user.id} />
-      {media.length === 0 && <p className="muted">{t("No move-in photos yet.")}</p>}
+      </>)}
+      {!needsSetup && media.length === 0 && <p className="muted">{t("No move-in photos yet.")}</p>}
 
-      {both && !locked && media.length > 0 && (
+      {both && !locked && !needsSetup && media.length > 0 && (
         <div className="card space-y-3">
           <h2 className="h2">{t("Send for approval")}</h2>
           <p className="muted">{t("Once submitted, uploads are paused until the owner approves or asks for more.")}</p>

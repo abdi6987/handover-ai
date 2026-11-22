@@ -381,6 +381,9 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN whatsapp_reminders BOOLEAN NOT NULL DEFAULT false;
   CREATE INDEX rentals_start_date ON rentals (start_date) WHERE start_date IS NOT NULL AND ended_at IS NULL;
   CREATE INDEX rentals_end_date ON rentals (end_date) WHERE end_date IS NOT NULL AND ended_at IS NULL;`,
+  // 6: the apartment's profile, filled in at the start of move-in (it builds the room list).
+  `ALTER TABLE rentals ADD COLUMN bedrooms INTEGER;
+  ALTER TABLE rentals ADD COLUMN bathrooms INTEGER;`,
 ];
 
 /** Anything but a Promise: passing an un-awaited value into SQL is a type error. */

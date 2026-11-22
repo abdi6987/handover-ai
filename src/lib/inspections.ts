@@ -35,7 +35,47 @@ export function defaultItems(room: string): string[] {
   if (/hall|entr|corridor|couloir|pasillo|ممر|गलियारा|ഇടനാഴി|راہداری/.test(n))
     return ["Walls", "Floor", "Ceiling", "Front door and locks", "Lights and switches", "Power sockets"];
   if (/bed|chambre|dormitorio|غرفة نوم|बेडरूम|കിടപ്പുമുറി|بیڈروم/.test(n)) return [...BASIC, "Wardrobes"];
+  if (/garden|jard|حديقة/.test(n)) return ["Lawn and plants", "Fence and gate", "Irrigation", "Outdoor lights"];
+  if (/parking|garage/.test(n)) return ["Floor", "Gate or door", "Lights"];
+  if (/storage|store/.test(n)) return ["Walls", "Floor", "Door", "Lights", "Shelves"];
+  if (/laundry/.test(n)) return ["Walls", "Floor", "Door", "Lights and switches", "Power sockets", "Washing machine connection", "Sink and taps"];
   return BASIC;
+}
+
+/** Extra rooms someone can tick when setting up the apartment, in the order they're listed. */
+export const EXTRA_ROOMS = ["Living room", "Dining room", "Kitchen", "Maid's room", "Hallway", "Laundry room", "Storage room", "Balcony", "Garden", "Parking"];
+export const DEFAULT_EXTRAS = ["Living room", "Kitchen", "Hallway"];
+
+/** The room list for an apartment with this many bedrooms and bathrooms plus the ticked extras. */
+export function layoutRooms(bedrooms: number, bathrooms: number, extras: string[]) {
+  const has = (x: string) => extras.includes(x);
+  const out: string[] = [];
+  for (const x of ["Living room", "Dining room", "Kitchen"]) if (has(x)) out.push(x);
+  for (let i = 1; i <= bedrooms; i++) out.push(`Bedroom ${i}`);
+  if (has("Maid's room")) out.push("Maid's room");
+  for (let i = 1; i <= bathrooms; i++) out.push(bathrooms === 1 ? "Bathroom" : `Bathroom ${i}`);
+  for (const x of ["Hallway", "Laundry room", "Storage room", "Balcony", "Garden", "Parking"]) if (has(x)) out.push(x);
+  return out;
+}
+
+export async function hasRooms(rentalId: number) {
+  return !!(await db().get("SELECT 1 AS x FROM rental_rooms WHERE rental_id = ? LIMIT 1", rentalId));
+}
+
+/** Build (or rebuild) the room list from the apartment's profile. Replaces any rooms and ratings there were. */
+export async function setupRooms(r: Rental, bedrooms: number, bathrooms: number, extras: string[]) {
+  assertRoomsEditable(r);
+  const names = layoutRooms(bedrooms, bathrooms, extras);
+  if (!names.length) throw new HttpError(400, "Add at least one room");
+  await tx(async () => {
+    await db().get("SELECT id FROM rentals WHERE id = ? FOR UPDATE", r.id);
+    await db().run("DELETE FROM inspection_ratings WHERE rental_id = ?", r.id);
+    await db().run("DELETE FROM checklist_items WHERE rental_id = ?", r.id);
+    await db().run("DELETE FROM rental_rooms WHERE rental_id = ?", r.id);
+    for (const [i, name] of names.entries()) await insertRoom(r.id, name, i, defaultItems(name));
+    await db().run("UPDATE rentals SET bedrooms = ?, bathrooms = ? WHERE id = ?", bedrooms, bathrooms, r.id);
+  });
+  return names;
 }
 
 export type Room = { id: number; name: string; position: number; items: { id: number; name: string }[] };
@@ -87,6 +127,7 @@ export async function copyRooms(r: Rental, fromRentalId: number) {
     await db().run("DELETE FROM checklist_items WHERE rental_id = ?", r.id);
     await db().run("DELETE FROM rental_rooms WHERE rental_id = ?", r.id);
     for (const [i, room] of source.entries()) await insertRoom(r.id, room.name, i, room.items.map((x) => x.name));
+    await db().run("UPDATE rentals SET bedrooms = s.bedrooms, bathrooms = s.bathrooms FROM rentals s WHERE rentals.id = ? AND s.id = ?", r.id, fromRentalId);
   });
 }
 

@@ -3,7 +3,7 @@ import { getT } from "@/lib/i18n";
 import { db } from "@/lib/db";
 import { ActionButton, Form, RatingForm } from "./client";
 import { Badge, groupByRoom, MediaGrid } from "./ui";
-import { CONDITIONS, daysBetween, dueDate, dueText, localDate, ratingsOf, reportDone, reportRow, reportStarted, roomsEditable, type Room, type Stage } from "@/lib/inspections";
+import { CONDITIONS, DEFAULT_EXTRAS, EXTRA_ROOMS, daysBetween, dueDate, dueText, localDate, ratingsOf, reportDone, reportRow, reportStarted, roomsEditable, type Room, type Stage } from "@/lib/inspections";
 import type { Media, Rental } from "@/lib/types";
 
 const TONE = { good: "green", fair: "amber", damaged: "red", na: "gray" } as const;
@@ -101,6 +101,44 @@ function RoomProgress({ n, total, damaged, t }: { n: number; total: number; dama
   );
 }
 
+/**
+ * First step of move-in: describe the apartment (bedrooms, bathrooms, which other rooms it has).
+ * That builds the room list and each room's checklist. Either side can fill it in; usually the tenant does.
+ */
+export async function ApartmentSetup({ r, redo = false }: { r: Rental; redo?: boolean }) {
+  const t = await getT();
+  const beds = r.bedrooms ?? 2, baths = r.bathrooms ?? 1;
+  const form = (
+    <Form url={`/api/rentals/${r.id}/rooms`} submitLabel={t(redo ? "Rebuild the room list" : "Create the apartment's rooms")} extra={{ action: "setup" }} buttonClass={redo ? "btn-secondary" : "btn-primary"}>
+      <div className="grid grid-cols-2 gap-3">
+        <div><label className="label" htmlFor="setup-bedrooms">{t("Bedrooms")}</label>
+          <select id="setup-bedrooms" name="bedrooms" defaultValue={beds} className="input">{Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i === 0 ? t("Studio (no separate bedroom)") : i}</option>)}</select></div>
+        <div><label className="label" htmlFor="setup-bathrooms">{t("Bathrooms")}</label>
+          <select id="setup-bathrooms" name="bathrooms" defaultValue={baths} className="input">{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></div>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="label">{t("It also has")}</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {EXTRA_ROOMS.map((x) => (
+            <label key={x} className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm">
+              <input type="checkbox" name={`x_${x}`} defaultChecked={DEFAULT_EXTRAS.includes(x)} /> {t(x)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {redo && <p className="text-xs text-red-700">{t("This replaces the current rooms and clears their ratings.")}</p>}
+    </Form>
+  );
+  if (redo) return <div className="space-y-2"><h3 className="font-semibold">{t("Start again from the apartment's layout")}</h3>{form}</div>;
+  return (
+    <div className="card space-y-3 border-brand-600" id="apartment-setup">
+      <h2 className="h2">{t("Set up the apartment")}</h2>
+      <p className="muted">{t("Start with the apartment's layout. We'll make a room-by-room checklist from it, and you can add or remove anything afterwards.")}</p>
+      {form}
+    </div>
+  );
+}
+
 /** Add, remove or copy rooms and checklist items. Shown until the move-in inspection is submitted. */
 export async function RoomEditor({ r, rooms, userId }: { r: Rental; rooms: Room[]; userId: number }) {
   if (!roomsEditable(r)) return null;
@@ -127,6 +165,7 @@ export async function RoomEditor({ r, rooms, userId }: { r: Rental; rooms: Room[
             </select>
           </Form>
         )}
+        <details className="rounded-xl border border-gray-200 p-3"><summary className="cursor-pointer text-sm font-semibold">{t("Change bedrooms and bathrooms")}</summary><div className="mt-3"><ApartmentSetup r={r} redo /></div></details>
         {rooms.map((room) => (
           <div key={room.id} className="space-y-2 rounded-xl border border-gray-200 p-3" data-edit-room={room.name}>
             <div className="flex items-center justify-between gap-2">
