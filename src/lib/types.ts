@@ -1,4 +1,4 @@
-export type User = { id: number; email: string; name: string; phone: string | null; account_type: "tenant" | "owner" | "staff"; created_at: string; email_verified_at?: string | null };
+export type User = { id: number; email: string; name: string; phone: string | null; account_type: "tenant" | "owner" | "staff"; created_at: string; email_verified_at?: string | null; lang?: string | null; whatsapp_reminders?: boolean };
 
 export type Rental = {
   id: number; name: string; address: string;
@@ -11,6 +11,7 @@ export type Rental = {
   owner_signed_at: string | null; owner_sign_name: string | null; owner_sign_hash: string | null;
   tenant_signed_at: string | null; tenant_sign_name: string | null; tenant_sign_hash: string | null;
   ended_at: string | null; created_at: string;
+  bedrooms?: number | null; bathrooms?: number | null;
 };
 
 export type Media = {

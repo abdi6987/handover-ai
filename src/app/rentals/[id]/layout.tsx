@@ -30,7 +30,7 @@ export default async function RentalLayout({ children, params }: { children: Rea
           <h1 className="h1">{rental.name}</h1>
           <Badge tone={role === "owner" ? "blue" : "teal"}>{t(role === "owner" ? "You're the owner" : "You're the tenant")}</Badge>
         </div>
-        <p className="muted">{rental.address}</p>
+        <p className="muted">{rental.address}{rental.bedrooms != null && rental.bathrooms != null ? ` · ${rental.bedrooms === 0 ? t("Studio") : t(rental.bedrooms === 1 ? "1 bedroom" : "{n} bedrooms", { n: rental.bedrooms })} · ${t(rental.bathrooms === 1 ? "1 bathroom" : "{n} bathrooms", { n: rental.bathrooms })}` : ""}</p>
         <ol className="mt-3 flex gap-1">
           {STEPS.map((label, i) => (
             <li key={label} className="flex-1">
